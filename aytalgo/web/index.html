@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYTalgo — AI Trading Automation</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body>
+
+<!-- ══════════════════ SIGN-IN / MT5 LOGIN PROMPT ══════════════════ -->
+<div id="login" class="overlay">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="logo-mark">AY</div>
+      <div>
+        <h1>AYTalgo</h1>
+        <p class="sub">AI Trading Automation · MetaTrader 5</p>
+      </div>
+    </div>
+    <p class="login-lead">Sign in to your trading account to bring the desk online.</p>
+    <div class="field"><label>MT5 Login</label><input id="lg-login" type="text" placeholder="5856944" autocomplete="off"></div>
+    <div class="field"><label>Password</label><input id="lg-pass" type="password" placeholder="••••••••" autocomplete="off"></div>
+    <div class="field"><label>Server</label><input id="lg-server" type="text" placeholder="Deriv-Demo" autocomplete="off"></div>
+    <div class="field">
+      <label>Connection backend</label>
+      <select id="lg-backend">
+        <option value="auto">Auto (MCP → direct → simulator)</option>
+        <option value="mcp">MCP server (stdio)</option>
+        <option value="direct">MetaTrader5 python module</option>
+        <option value="sim">Offline simulator</option>
+      </select>
+    </div>
+    <div id="lg-status" class="login-status"></div>
+    <div class="login-actions">
+      <button class="btn ghost" id="lg-sim">Continue in simulator</button>
+      <button class="btn primary" id="lg-connect">Connect to MT5</button>
+    </div>
+    <p class="login-foot">Credentials stay on this machine (<code>data/settings.json</code>, chmod 600).</p>
+  </div>
+</div>
+
+<!-- ══════════════════ SIDEBAR ══════════════════ -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo-mark small">AY</div>
+    <div class="brand-text"><b>AYTalgo</b><span id="brand-sub">AI Trading Desk</span></div>
+    <span id="live-dot" class="live-dot" title="offline"></span>
+  </div>
+
+  <nav class="nav" id="nav">
+    <button class="nav-item active" data-pane="overview"><span>◈</span> Overview</button>
+    <button class="nav-item" data-pane="auto"><span>⚡</span> Auto Mode</button>
+    <button class="nav-item" data-pane="strategy"><span>🎯</span> Strategy Mode</button>
+    <button class="nav-item" data-pane="grind"><span>🔥</span> Grind Mode</button>
+    <button class="nav-item" data-pane="backtest"><span>🧪</span> Backtest Lab</button>
+    <button class="nav-item" data-pane="agents"><span>🤖</span> Subagents</button>
+    <button class="nav-item" data-pane="activity"><span>📡</span> Live Activity</button>
+    <button class="nav-item" data-pane="settings"><span>⚙︎</span> Settings</button>
+  </nav>
+
+  <div class="engine-box">
+    <div class="engine-title">ENGINE</div>
+    <div class="mode-chips" id="mode-chips">
+      <button class="chip" data-mode="auto">Auto</button>
+      <button class="chip" data-mode="strategy">Strategy</button>
+      <button class="chip" data-mode="grind">Grind</button>
+    </div>
+    <div class="engine-status"><span id="engine-pill" class="pill off">IDLE</span><span id="engine-mode" class="muted">—</span></div>
+    <div class="engine-actions">
+      <button class="btn primary block" id="btn-start">▶ Start</button>
+      <button class="btn danger block hidden" id="btn-stop">■ Stop</button>
+    </div>
+    <label class="switch-row"><input type="checkbox" id="toggle-paper"><span class="switch"></span><span id="paper-label">Paper trading</span></label>
+  </div>
+
+  <div class="side-foot">
+    <div class="link-line"><span class="dot" id="link-dot"></span><span id="link-text">disconnected</span></div>
+    <div class="muted tiny" id="link-sub">—</div>
+  </div>
+</aside>
+
+<!-- ══════════════════ MAIN ══════════════════ -->
+<main class="main">
+  <header class="topbar">
+    <div class="kpis" id="kpis">
+      <div class="kpi"><span class="kpi-label">Equity</span><span class="kpi-val" id="k-equity">—</span></div>
+      <div class="kpi"><span class="kpi-label">Balance</span><span class="kpi-val" id="k-balance">—</span></div>
+      <div class="kpi"><span class="kpi-label">Floating P&amp;L</span><span class="kpi-val" id="k-profit">—</span></div>
+      <div class="kpi"><span class="kpi-label">Free margin</span><span class="kpi-val" id="k-margin">—</span></div>
+      <div class="kpi"><span class="kpi-label">Leverage</span><span class="kpi-val" id="k-lev">—</span></div>
+      <div class="kpi"><span class="kpi-label">Net P&amp;L (desk)</span><span class="kpi-val" id="k-net">—</span></div>
+    </div>
+    <div class="topbar-right">
+      <div class="clock"><span id="clock-utc">--:--:--</span><span class="muted tiny">UTC</span></div>
+      <div class="session-pill" id="session-pill">—</div>
+    </div>
+  </header>
+
+  <!-- ─────────── OVERVIEW ─────────── -->
+  <section class="pane active" id="pane-overview">
+    <div class="grid cols-4">
+      <div class="card stat"><span class="stat-label">Win rate</span><span class="stat-val" id="s-winrate">0%</span><div class="bar"><i id="s-winrate-bar" style="width:0%"></i></div></div>
+      <div class="card stat"><span class="stat-label">Profit factor</span><span class="stat-val" id="s-pf">0.00</span><span class="muted tiny" id="s-pf-sub">desk trades</span></div>
+      <div class="card stat"><span class="stat-label">Trades</span><span class="stat-val" id="s-trades">0</span><span class="muted tiny" id="s-trades-sub">0 open</span></div>
+      <div class="card stat"><span class="stat-label">Expectancy</span><span class="stat-val" id="s-exp">—</span><span class="muted tiny" id="s-exp-sub">per closed trade</span></div>
+    </div>
+
+    <div class="grid cols-2 wide-left">
+      <div class="card">
+        <div class="card-head"><h3>Equity curve</h3><span class="muted tiny" id="eq-meta">desk trades</span></div>
+        <canvas id="equity-chart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Desk state</h3><span class="muted tiny">live</span></div>
+        <div class="runes" id="desk-state"></div>
+      </div>
+    </div>
+
+    <div class="grid cols-2 wide-left">
+      <div class="card">
+        <div class="card-head">
+          <h3>Market watch</h3>
+          <span class="muted tiny" id="watch-meta">—</span>
+        </div>
+        <div class="table-wrap"><table class="tbl" id="tbl-watch">
+          <thead><tr><th>Symbol</th><th class="num">Bid</th><th class="num">Spread</th><th class="num">ATR%</th><th>HTF</th><th class="num">RSI</th><th class="num">ADX</th><th>Cond</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Price action</h3><span class="muted tiny" id="chart-meta">click a symbol</span></div>
+        <canvas id="price-chart" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-head"><h3>Open positions</h3><button class="btn tiny danger" id="btn-close-all">Close all</button></div>
+        <div class="table-wrap"><table class="tbl" id="tbl-pos">
+          <thead><tr><th>Symbol</th><th>Side</th><th class="num">Vol</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP</th><th class="num">P&amp;L</th><th></th></tr></thead>
+          <tbody></tbody></table></div>
+        <div class="empty" id="pos-empty">No open positions</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Latest setups</h3><span class="muted tiny" id="setups-meta">—</span></div>
+        <div id="setups-list" class="list"></div>
+        <div class="empty" id="setups-empty">Run a scan to see analysed setups</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── AUTO MODE ─────────── -->
+  <section class="pane" id="pane-auto">
+    <div class="grid cols-2 wide-right">
+      <div class="card">
+        <div class="card-head"><h3>Watchlist</h3><span class="muted tiny">what the Researcher scans</span></div>
+        <div class="chips" id="watchlist-chips"></div>
+        <div class="inline-form">
+          <input id="wl-add" placeholder="Add symbol e.g. EURUSD or XAUUSD">
+          <button class="btn" id="wl-add-btn">Add</button>
+        </div>
+        <div class="card-head mt"><h3>Analyst filters</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Min confidence <b id="v-conf">62</b></label><input id="f-conf" type="range" min="40" max="95" value="62"></div>
+          <div class="field"><label>Max spread × ATR <b id="v-spread">0.35</b></label><input id="f-spread" type="range" min="0.05" max="1.5" step="0.05" value="0.35"></div>
+          <div class="field"><label>Min ATR % <b id="v-atr">0.02</b></label><input id="f-atr" type="range" min="0" max="0.5" step="0.01" value="0.02"></div>
+          <div class="field"><label>Scan interval (s) <b id="v-int">12</b></label><input id="f-int" type="range" min="4" max="60" value="12"></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btn-scan-now">⤳ Scan now</button>
+          <button class="btn" id="btn-save-auto">Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Pipeline</h3><span class="muted tiny" id="pipe-meta">—</span></div>
+        <div class="pipe" id="pipeline">
+          <div class="pipe-step"><span class="pipe-ico">🔭</span><b>Research</b><span class="pipe-val" id="p-scanned">0</span><small>symbols scanned</small></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><span class="pipe-ico">🧠</span><b>Analyst</b><span class="pipe-val" id="p-setups">0</span><small>setups qualified</small></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><span class="pipe-ico">🛡️</span><b>Risk</b><span class="pipe-val" id="p-plans">0</span><small>plans approved</small></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><span class="pipe-ico">⚖️</span><b>Supervisor</b><span class="pipe-val" id="p-exec">0</span><small>executed</small></div>
+        </div>
+        <div class="card-head mt"><h3>Trade plans</h3><span class="muted tiny" id="plans-meta">—</span></div>
+        <div id="plans-list" class="list"></div>
+        <div class="empty" id="plans-empty">No plans yet — run a scan</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── STRATEGY MODE ─────────── -->
+  <section class="pane" id="pane-strategy">
+    <div class="grid cols-2 wide-left">
+      <div class="card">
+        <div class="card-head"><h3>Your strategy</h3><span class="muted tiny">plain English → machine rules</span></div>
+        <textarea id="strat-text" rows="7" placeholder="Example: I trade trend pullbacks on M1 when the M15 trend is up. Buy when RSI drops below 40 and price touches EMA20, risk 1% per trade, minimum RR 2, ADX above 22, long only."></textarea>
+        <div class="row">
+          <button class="btn primary" id="btn-parse">Parse strategy</button>
+          <label class="switch-row inline"><input type="checkbox" id="parse-llm"><span class="switch"></span><span class="tiny">Let the LLM refine the rules</span></label>
+          <button class="btn" id="btn-strat-start">▶ Run Strategy Mode</button>
+        </div>
+        <div id="rules-out" class="rules-out"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Strategy engines</h3><span class="muted tiny">toggle what the Analyst may use</span></div>
+        <div id="engines-list" class="engines"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── GRIND MODE ─────────── -->
+  <section class="pane" id="pane-grind">
+    <div class="grid cols-2 wide-right">
+      <div class="card">
+        <div class="card-head"><h3>Grind configuration</h3><span class="muted tiny">aggressive compounding engine</span></div>
+        <div class="form-grid">
+          <div class="field"><label>Profit target (USD)</label><input id="g-target" type="number" step="1" value="50"></div>
+          <div class="field"><label>or target (% of equity)</label><input id="g-target-pct" type="number" step="0.1" value="0"></div>
+          <div class="field"><label>Risk per trade (%)</label><input id="g-risk" type="number" step="0.1" value="1.5"></div>
+          <div class="field"><label>Max concurrent positions</label><input id="g-concurrent" type="number" step="1" value="4"></div>
+          <div class="field"><label>Max trades / minute</label><input id="g-tpm" type="number" step="1" value="1"></div>
+          <div class="field"><label>Max trades / hour</label><input id="g-tph" type="number" step="1" value="6"></div>
+          <div class="field"><label>Max trades / day</label><input id="g-tpd" type="number" step="1" value="20"></div>
+          <div class="field"><label>Daily loss limit (%)</label><input id="g-loss" type="number" step="0.5" value="5"></div>
+          <div class="field"><label>Time stop (minutes)</label><input id="g-timestop" type="number" step="5" value="45"></div>
+          <div class="field"><label>Target RR</label><input id="g-rr" type="number" step="0.1" value="1.5"></div>
+        </div>
+        <div class="field">
+          <label>Aggression <b id="v-agg">5</b> <span class="muted tiny" id="agg-label">— balanced</span></label>
+          <input id="g-agg" type="range" min="1" max="10" step="1" value="5">
+          <div class="agg-scale"><span>Conservative</span><span>Balanced</span><span>Max aggression</span></div>
+        </div>
+        <div class="row">
+          <label class="switch-row inline"><input type="checkbox" id="g-compound" checked><span class="switch"></span><span class="tiny">Compound equity</span></label>
+          <label class="switch-row inline"><input type="checkbox" id="g-stop-target" checked><span class="switch"></span><span class="tiny">Stop engine at target</span></label>
+          <label class="switch-row inline"><input type="checkbox" id="g-be" checked><span class="switch"></span><span class="tiny">Trail to breakeven at 1R</span></label>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-grind-save">Save</button>
+          <button class="btn primary" id="btn-grind-start">🔥 Start Grind</button>
+        </div>
+      </div>
+
+      <div class="card grind-live">
+        <div class="card-head"><h3>Grind progress</h3><span class="muted tiny" id="grind-state-label">not running</span></div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg" id="grind-ring"/></svg>
+          <div class="ring-center"><span id="grind-pct">0%</span><small>to target</small></div>
+        </div>
+        <div class="runes" id="grind-runes"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── BACKTEST ─────────── -->
+  <section class="pane" id="pane-backtest">
+    <div class="card">
+      <div class="card-head"><h3>Backtest Lab</h3><span class="muted tiny">same engines, same filters, real MT5 history</span></div>
+      <div class="form-grid cols-6">
+        <div class="field"><label>Symbol</label><input id="bt-symbol" value="EURUSD"></div>
+        <div class="field"><label>LTF</label><select id="bt-ltf"><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option>H1</option></select></div>
+        <div class="field"><label>HTF</label><select id="bt-htf"><option>M15</option><option>M30</option><option>H1</option><option>H4</option></select></div>
+        <div class="field"><label>Candles</label><input id="bt-candles" type="number" value="1500" step="100"></div>
+        <div class="field"><label>Min confidence</label><input id="bt-conf" type="number" value="62"></div>
+        <div class="field"><label>Target RR</label><input id="bt-rr" type="number" step="0.1" value="2.0"></div>
+      </div>
+      <div class="row">
+        <label class="switch-row inline"><input type="checkbox" id="bt-use-strategy"><span class="switch"></span><span class="tiny">Use my Strategy Mode text</span></label>
+        <button class="btn primary" id="btn-backtest">▶ Run backtest</button>
+        <span class="muted tiny" id="bt-status"></span>
+      </div>
+    </div>
+
+    <div id="bt-results" class="hidden">
+      <div class="grid cols-4">
+        <div class="card stat"><span class="stat-label">Net return</span><span class="stat-val" id="bt-ret">—</span><span class="muted tiny" id="bt-pnl">—</span></div>
+        <div class="card stat"><span class="stat-label">Win rate</span><span class="stat-val" id="bt-wr">—</span><span class="muted tiny" id="bt-trades">—</span></div>
+        <div class="card stat"><span class="stat-label">Profit factor</span><span class="stat-val" id="bt-pf">—</span><span class="muted tiny" id="bt-exp">—</span></div>
+        <div class="card stat"><span class="stat-label">Max drawdown</span><span class="stat-val" id="bt-dd">—</span><span class="muted tiny" id="bt-sharpe">—</span></div>
+      </div>
+      <div class="grid cols-2 wide-left">
+        <div class="card"><div class="card-head"><h3>Equity curve</h3><span class="muted tiny" id="bt-meta">—</span></div><canvas id="bt-chart" height="230"></canvas></div>
+        <div class="card"><div class="card-head"><h3>By strategy</h3></div><div class="table-wrap"><table class="tbl" id="bt-by-strat"><thead><tr><th>Strategy</th><th class="num">Trades</th><th class="num">WR</th><th class="num">P&amp;L</th></tr></thead><tbody></tbody></table></div></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Trade log</h3><span class="muted tiny" id="bt-log-meta">—</span></div>
+        <div class="table-wrap tall"><table class="tbl" id="bt-log"><thead><tr><th>#</th><th>Time</th><th>Side</th><th>Strategy</th><th class="num">Entry</th><th class="num">SL</th><th class="num">TP</th><th class="num">R</th><th class="num">P&amp;L</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── AGENTS ─────────── -->
+  <section class="pane" id="pane-agents">
+    <div class="agents-grid" id="agents-grid"></div>
+    <div class="card">
+      <div class="card-head"><h3>Agent pipeline</h3><span class="muted tiny">how a trade gets made</span></div>
+      <div class="pipeline-map">
+        <div class="pm-node"><b>🔭 Researcher</b><span>scans the watchlist, spread, volatility, session</span></div>
+        <div class="pm-arrow">→</div>
+        <div class="pm-node"><b>🧠 Analyst</b><span>runs 6 strategy engines on M15 + M1, scores confluence</span></div>
+        <div class="pm-arrow">→</div>
+        <div class="pm-node"><b>🛡️ Risk Manager</b><span>sizes the lot, sets SL/TP, enforces the guard rails</span></div>
+        <div class="pm-arrow">→</div>
+        <div class="pm-node"><b>⚖️ Supervisor</b><span>final sanity check, executes, then manages the position</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─────────── ACTIVITY ─────────── -->
+  <section class="pane" id="pane-activity">
+    <div class="card">
+      <div class="card-head">
+        <h3>Live activity</h3>
+        <div class="filters" id="act-filters">
+          <button class="chip active" data-f="all">All</button>
+          <button class="chip" data-f="researcher">Researcher</button>
+          <button class="chip" data-f="analyst">Analyst</button>
+          <button class="chip" data-f="risk_manager">Risk</button>
+          <button class="chip" data-f="supervisor">Supervisor</button>
+          <button class="chip" data-f="engine">Engine</button>
+        </div>
+      </div>
+      <div id="activity-feed" class="feed"></div>
+    </div>
+  </section>
+
+  <!-- ─────────── SETTINGS ─────────── -->
+  <section class="pane" id="pane-settings">
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-head"><h3>MetaTrader 5 account</h3><span class="muted tiny" id="set-link">—</span></div>
+        <div class="form-grid">
+          <div class="field"><label>Login</label><input id="st-login" type="text" placeholder="5856944"></div>
+          <div class="field"><label>Password</label><input id="st-pass" type="password" placeholder="••••••••"></div>
+          <div class="field"><label>Server</label><input id="st-server" type="text" placeholder="Deriv-Demo"></div>
+          <div class="field"><label>Backend</label><select id="st-backend">
+            <option value="auto">Auto</option><option value="mcp">MCP server (stdio)</option>
+            <option value="direct">MetaTrader5 module</option><option value="sim">Simulator</option></select></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btn-reconnect">Reconnect</button>
+          <button class="btn danger" id="btn-disconnect">Disconnect</button>
+        </div>
+        <div class="card-head mt"><h3>Execution &amp; risk</h3></div>
+        <div class="form-grid">
+          <div class="field"><label>Risk per trade (%)</label><input id="st-risk" type="number" step="0.1" value="1"></div>
+          <div class="field"><label>Max daily loss (%)</label><input id="st-daily" type="number" step="0.5" value="3"></div>
+          <div class="field"><label>Max drawdown (%)</label><input id="st-dd" type="number" step="0.5" value="8"></div>
+          <div class="field"><label>Max open trades</label><input id="st-maxopen" type="number" step="1" value="3"></div>
+          <div class="field"><label>Min R:R</label><input id="st-minrr" type="number" step="0.1" value="1.5"></div>
+          <div class="field"><label>Breakeven at R</label><input id="st-be" type="number" step="0.1" value="1"></div>
+          <div class="field"><label>Max signals / scan</label><input id="st-maxsig" type="number" step="1" value="2"></div>
+          <div class="field"><label>Max spread × ATR</label><input id="st-spread" type="number" step="0.05" value="0.45"></div>
+        </div>
+        <div class="row">
+          <label class="switch-row inline"><input type="checkbox" id="st-autoexec" checked><span class="switch"></span><span class="tiny">Auto-execute approved plans</span></label>
+          <button class="btn primary" id="btn-save-risk">Save risk settings</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>AI models</h3><span class="muted tiny" id="llm-state">—</span></div>
+        <div class="form-grid">
+          <div class="field"><label>Provider</label><select id="llm-provider"></select></div>
+          <div class="field"><label>Model</label><input id="llm-model" list="llm-models" placeholder="model name"><datalist id="llm-models"></datalist></div>
+          <div class="field"><label>API key</label><input id="llm-key" type="password" placeholder="sk-..."></div>
+          <div class="field"><label>Base URL (optional)</label><input id="llm-base" placeholder="https://..."></div>
+          <div class="field"><label>Temperature</label><input id="llm-temp" type="number" step="0.1" min="0" max="2" value="0.2"></div>
+          <div class="field"><label>Max tokens</label><input id="llm-maxtok" type="number" step="50" value="900"></div>
+        </div>
+        <div class="row">
+          <label class="switch-row inline"><input type="checkbox" id="llm-enabled"><span class="switch"></span><span class="tiny">Use AI in the pipeline (research note + setup overlay)</span></label>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="btn-llm-save">Save AI config</button>
+          <button class="btn" id="btn-llm-test">⚡ Test connection</button>
+          <button class="btn" id="btn-llm-models">Load models</button>
+        </div>
+        <div id="llm-result" class="llm-result"></div>
+        <p class="muted tiny" id="llm-docs"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
