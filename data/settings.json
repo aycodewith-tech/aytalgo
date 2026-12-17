@@ -1,0 +1,111 @@
+{
+  "mt5": {
+    "mode": "auto",
+    "login": "",
+    "password": "",
+    "server": "",
+    "terminal_path": "",
+    "mcp_command": "",
+    "connected": false
+  },
+  "llm": {
+    "enabled": true,
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "api_key": "sk-aa92f8d5dacb4d9f80dcaff44566475e",
+    "base_url": "https://api.deepseek.com/v1",
+    "temperature": 0.2,
+    "max_tokens": 900,
+    "timeout": 45,
+    "providers": {
+      "deepseek": {
+        "api_key": "sk-aa92f8d5dacb4d9f80dcaff44566475e",
+        "model": "deepseek-flash",
+        "base_url": "https://api.deepseek.com/v1"
+      }
+    }
+  },
+  "market": {
+    "watchlist": [
+      "EURUSD",
+      "GBPUSD",
+      "USDJPY",
+      "AUDUSD",
+      "USDCAD",
+      "USDCHF",
+      "NZDUSD",
+      "EURJPY",
+      "GBPJPY",
+      "XAUUSD",
+      "BTCUSD",
+      "VOLATILITY 50 INDEX"
+    ],
+    "htf": "M15",
+    "ltf": "M1",
+    "candles_htf": 300,
+    "candles_ltf": 180,
+    "min_confidence": 62,
+    "max_spread_atr": 0.35,
+    "min_atr_pct": 0.02,
+    "sessions": [
+      "any"
+    ]
+  },
+  "risk": {
+    "risk_per_trade_pct": 1.0,
+    "max_daily_loss_pct": 3.0,
+    "max_drawdown_pct": 8.0,
+    "max_open_trades": 3,
+    "max_positions_per_symbol": 1,
+    "min_rr": 1.5,
+    "breakeven_at_r": 1.0,
+    "partial_tp_pct": 0,
+    "max_spread_multiple": 0.45,
+    "margin_buffer_pct": 25.0,
+    "leverage_cap": 0
+  },
+  "strategy": {
+    "engine": "auto",
+    "active": [
+      "trend_pullback",
+      "breakout_retest",
+      "liquidity_sweep",
+      "orderblock_fvg",
+      "ema_stack_momentum",
+      "mean_reversion_bb"
+    ],
+    "custom_text": "",
+    "custom_rules": {},
+    "entry_tf": "M1",
+    "confirm_tf": "M15"
+  },
+  "grind": {
+    "enabled": true,
+    "profit_target_usd": 50000,
+    "profit_target_pct": 0,
+    "aggression": 8,
+    "risk_per_trade_pct": 20,
+    "max_trades_per_minute": 4,
+    "max_trades_per_hour": 20,
+    "max_trades_per_day": 40,
+    "max_concurrent": 4,
+    "compound": true,
+    "trail_to_breakeven": true,
+    "time_stop_minutes": 45,
+    "stop_on_target": true,
+    "daily_loss_limit_pct": 50,
+    "target_rr": 2
+  },
+  "engine": {
+    "mode": "idle",
+    "paper": false,
+    "scan_interval": 12,
+    "manage_interval": 5,
+    "auto_execute": true,
+    "max_signals_per_scan": 2
+  },
+  "ui": {
+    "port": 8765,
+    "open_browser": true
+  }
+}
