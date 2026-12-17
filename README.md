@@ -51,9 +51,9 @@ does — and the dashboard shows you exactly what each one saw, and why it said 
 ### Installation
 
 ```bash
-git clone https://github.com/your-org/aytalgo.git
+git clone https://github.com/aycodewith-tech/aytalgo.git
 cd aytalgo
-python3 AYTalgo.py
+python3 app.py
 ```
 
 That's it. No `pip install` required — the server, the agents, the indicators, the
