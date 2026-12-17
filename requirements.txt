@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# AYTalgo — runtime dependencies
+# ─────────────────────────────────────────────────────────────────────────────
+# The entire application (server, agents, indicators, backtester, dashboard)
+# is pure Python STANDARD LIBRARY — Python 3.9+.
+#
+# Nothing is required to run it. The lines below are OPTIONAL extras.
+#
+#   pywebview     → `python3 AYTalgo.py --webview` opens a native desktop window
+#                   instead of the default browser tab. Development only.
+#   metatrader-mcp-server → only needed on Windows/Linux where MT5 is native:
+#                   `pip install metatrader-mcp-server` gives the MCP stdio
+#                   server that AYTalgo speaks to (macOS uses the Wine launcher
+#                   at ~/.aria/mcp/metatrader-mcp/run-metatrader-mcp.sh).
+#
+# pywebview>=4.0
+# metatrader-mcp-server>=0.5.1
